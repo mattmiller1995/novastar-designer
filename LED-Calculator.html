@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NovaStar System Designer</title>
+    <style>
+        :root {
+            --bg-color: #0d0d12;
+            --panel-bg: #1a1a24;
+            --input-bg: #22222e;
+            --primary: #00e5ff;
+            --primary-hover: #00b3cc;
+            --secondary: #2a2a35;
+            --secondary-hover: #3a3a4a;
+            --danger: #ff4d4d;
+            --danger-bg: rgba(255, 77, 77, 0.1);
+            --text: #e0e0e0;
+            --text-muted: #888899;
+            --border-color: #333344;
+            --neon: #00e5ff;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        /* --- LOADING SCREEN STYLES --- */
+        #loading-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #0d0d12; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; z-index: 9999;
+            transition: opacity 0.5s ease-out;
+        }
+        #loading-screen.fade-out { opacity: 0; pointer-events: none; }
+        .load-logo { color: #fff; font-size: 2rem; font-weight: bold; margin-bottom: 20px; letter-spacing: 2px; text-shadow: 0 0 10px rgba(255,255,255,0.2); }
+        .load-logo span { color: var(--neon); }
+        .loading-bar-container { width: 300px; height: 4px; background: #222; border-radius: 2px; overflow: hidden; position: relative; box-shadow: inset 0 0 5px rgba(0,0,0,0.5); }
+        .loading-bar-fill { position: absolute; top: 0; left: 0; bottom: 0; width: 0%; background: var(--neon); box-shadow: 0 0 10px var(--neon), 0 0 20px var(--neon); animation: bootUp 7.5s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+        .loading-text { color: var(--neon); font-family: monospace; margin-top: 15px; font-size: 0.85rem; letter-spacing: 3px; text-transform: uppercase; animation: pulseText 1s infinite; text-align: center; padding: 0 20px; }
+        @keyframes bootUp { 0% { width: 0%; } 15% { width: 20%; } 35% { width: 40%; } 55% { width: 60%; } 75% { width: 80%; } 100% { width: 100%; } }
+        @keyframes pulseText { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+        /* --- APP UI STYLES --- */
+        .container { background: var(--panel-bg); padding: 20px 30px; border-radius: 8px; border: 1px solid var(--border-color); box-shadow: 0 8px 16px rgba(0,0,0,0.5); width: 100%; max-width: 900px; margin-bottom: 20px; box-sizing: border-box; }
+        h1 { margin-top: 0; font-size: 1.5rem; color: var(--neon); text-align: center; margin-bottom: 20px; text-shadow: 0 0 10px rgba(0, 229, 255, 0.3); }
+        
+        .mode-toggle { display: flex; background: #111118; border-radius: 6px; overflow: hidden; border: 1px solid var(--border-color); margin-bottom: 20px; }
+        .mode-btn { flex: 1; padding: 12px; background: transparent; border: none; color: var(--text-muted); font-weight: bold; cursor: pointer; transition: all 0.2s; font-size: 0.95rem; box-sizing: border-box; }
+        .mode-btn.active { background: var(--primary); color: #0d0d12; box-shadow: 0 0 10px rgba(0, 229, 255, 0.2); }
+        
+        .instruction-banner { background: #111118; color: var(--neon); padding: 10px 15px; border-radius: 4px; border-left: 4px solid var(--neon); margin-bottom: 20px; font-size: 0.9rem; }
+        
+        .form-row { display: flex; gap: 15px; margin-bottom: 15px; flex-wrap: wrap; }
+        .form-group { flex: 1; min-width: 200px; display: flex; flex-direction: column; box-sizing: border-box; }
+        label { display: block; margin-bottom: 6px; font-weight: bold; font-size: 0.85rem; color: var(--text); }
+        input, select { width: 100%; padding: 10px; background: var(--input-bg); color: var(--text); border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box; font-size: 0.95rem; transition: border 0.2s; }
+        input:focus, select:focus { outline: none; border-color: var(--neon); box-shadow: 0 0 5px rgba(0, 229, 255, 0.3); }
+        
+        .modifiers-bar { background: var(--input-bg); padding: 12px 15px; border-radius: 6px; border: 1px solid var(--border-color); display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-bottom: 15px; }
+        
+        .action-buttons { display: flex; gap: 10px; margin-top: 5px; flex-wrap: wrap; }
+        button.calc-btn { flex: 2; background-color: var(--primary); color: #0d0d12; border: none; cursor: pointer; font-weight: 900; padding: 12px; border-radius: 4px; transition: all 0.2s; font-size: 0.95rem; box-shadow: 0 0 10px rgba(0, 229, 255, 0.2); box-sizing: border-box;}
+        button.calc-btn:hover { background-color: var(--primary-hover); box-shadow: 0 0 15px rgba(0, 229, 255, 0.4); }
+        button.calc-btn.secondary { flex: 1; background-color: var(--secondary); color: var(--text); font-weight: bold; box-shadow: none; font-size: 0.85rem; box-sizing: border-box; }
+        button.calc-btn.secondary:hover { background-color: var(--secondary-hover); }
+        
+        button.calc-btn.danger { background-color: #331111; border: 1px solid #662222; color: #ff6666; box-shadow: none; box-sizing: border-box; }
+        button.calc-btn.danger:hover { background-color: var(--danger); color: #fff; border-color: var(--danger); box-shadow: 0 0 10px rgba(255, 77, 77, 0.4); }
+
+        .error-box { background: var(--danger-bg); color: var(--danger); padding: 12px; border-radius: 4px; border: 1px solid var(--danger); margin-bottom: 15px; display: none; font-size: 0.9rem; font-weight: bold; }
+        .results { background: #111118; padding: 15px; border-radius: 4px; margin-top: 20px; border: 1px solid var(--border-color); }
+        .results-flex { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+        .results-box { flex: 1; min-width: 130px; background: var(--input-bg); padding: 10px; border-radius: 4px; border: 1px solid var(--border-color); }
+        .results-box strong { display: block; font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px; }
+        .results-box span { font-size: 1.1rem; color: var(--neon); font-weight: bold; }
+        .results details { margin-top: 15px; background: var(--panel-bg); padding: 10px; border-radius: 4px; border: 1px solid var(--border-color); }
+        .results summary { font-weight: bold; cursor: pointer; color: var(--neon); outline: none; }
+        .converter-header { font-weight: bold; margin-top: 12px; color: #ddd; border-bottom: 2px solid var(--border-color); padding-bottom: 5px; }
+        .canvas-stat { font-family: monospace; background: var(--input-bg); padding: 2px 6px; border-radius: 3px; font-size: 0.85em; color: var(--neon); font-weight: bold; border: 1px solid var(--border-color);}
+        
+        .wall-outer-container { width: 100%; max-width: 1400px; background: #111118; padding: 20px; border-radius: 8px; box-sizing: border-box; display: none; flex-direction: column; align-items: center; overflow-x: auto; border: 1px solid var(--border-color); box-shadow: 0 8px 16px rgba(0,0,0,0.5); }
+        .wall-wrapper { position: relative; width: 100%; margin: 0 auto; touch-action: none; }
+        .wall-grid { display: grid; width: 100%; height: 100%; gap: 0; position: relative; z-index: 1; }
+        
+        .panel { background: #22222e; box-sizing: border-box; border: 1px solid #111; z-index: 2; transition: opacity 0.3s ease; overflow: hidden; }
+        
+        .panel.full { width: 100%; height: 100%; position: absolute; top: 0; left: 0; }
+        .panel.top-half { width: 100%; height: 50%; position: absolute; bottom: 0; left: 0; }
+        .panel.bottom-half { width: 100%; height: 50%; position: absolute; top: 0; left: 0; }
+        .panel.left-half { width: 50%; height: 100%; position: absolute; top: 0; right: 0; }
+        .panel.right-half { width: 50%; height: 100%; position: absolute; top: 0; left: 0; }
+
+        .empty-slot { box-sizing: border-box; border: 1px dashed var(--border-color); background: transparent; z-index: 1; width: 100%; height: 100%; position: absolute; top: 0; left: 0; }
+        
+        .port-label-start { position: absolute; top: 2px; left: 0; width: 100%; text-align: center; color: white; font-weight: bold; font-size: clamp(0.4rem, 0.8vw, 0.7rem); text-shadow: 1px 1px 2px #000; z-index: 10; pointer-events: none;}
+        .port-label-end { position: absolute; bottom: 2px; left: 0; width: 100%; text-align: center; color: #ccc; font-weight: bold; font-size: clamp(0.3rem, 0.7vw, 0.6rem); text-shadow: 1px 1px 2px #000; z-index: 10; pointer-events: none;}
+        
+        #overlay-svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+        #live-svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
+        
+        .interaction-grid { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: grid; z-index: 100; user-select: none; touch-action: none; }
+        .interaction-cell { box-sizing: border-box; cursor: crosshair; touch-action: none; position: relative; }
+        
+        .interaction-cell::after {
+            content: ''; position: absolute; pointer-events: none; box-sizing: border-box;
+            top: 0; left: 0; width: 100%; height: 100%; 
+            transition: background 0.1s, border 0.1s;
+        }
+        
+        .interaction-cell.top-half::after { top: auto; bottom: 0; height: 50%; }
+        .interaction-cell.bottom-half::after { top: 0; bottom: auto; height: 50%; }
+        .interaction-cell.left-half::after { left: auto; right: 0; width: 50%; }
+        .interaction-cell.right-half::after { left: 0; right: auto; width: 50%; }
+        
+        .interaction-cell.preview-remove::after { background: rgba(0, 0, 0, 0.8); }
+        .interaction-cell.preview-add::after { background: rgba(0, 229, 255, 0.15); }
+        .interaction-cell.preview-route::after { background: rgba(255, 255, 255, 0.2); border: 2px solid var(--neon); box-shadow: 0 0 8px var(--neon); }
+        
+        #wall-wrapper.show-canvas .panel { opacity: 0.2; }
+        #wall-wrapper.show-canvas .canvas-element { opacity: 1; }
+        #wall-wrapper:not(.show-canvas) .canvas-element { opacity: 0; pointer-events: none; }
+        .canvas-element { transition: opacity 0.3s ease; }
+        
+        .checkbox-container { display: flex; align-items: center; justify-content: flex-start; cursor: pointer; font-size: 0.9rem; color: var(--text); }
+        .checkbox-container input { width: auto; margin-right: 8px; cursor: pointer; }
+        .checkbox-container strong { user-select: none; }
+        select:disabled { opacity: 0.5; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<div id="loading-screen">
+    <div class="load-logo">NovaStar<span>_Engine</span></div>
+    <div class="loading-bar-container">
+        <div class="loading-bar-fill"></div>
+    </div>
+    <div class="loading-text" id="loading-text">INITIALIZING CORE...</div>
+</div>
+
+<div class="container" id="control-container">
+    <h1>NovaStar Design Suite</h1>
+    
+    <div class="mode-toggle">
+        <button id="btn-mode-grid" class="mode-btn active" onclick="setAppMode('grid')">Grid Editor Mode</button>
+        <button id="btn-mode-route" class="mode-btn" onclick="setAppMode('route')">Manual Routing Mode</button>
+    </div>
+
+    <div id="instruction-grid" class="instruction-banner">
+        <strong>💡 Edit Mode:</strong> Click and drag across the visualizer to draw or erase the physical shape of your LED wall.
+    </div>
+    <div id="instruction-route" class="instruction-banner" style="display: none;">
+        <strong>⚡ Manual Route:</strong> Select a target port below. Click a panel to start a chain. Hover to connect. Click again to complete. Click an existing port to delete it.
+    </div>
+
+    <div id="error-box" class="error-box"></div>
+
+    <div class="form-row">
+        <div class="form-group">
+            <label for="systemName">System Name:</label>
+            <input type="text" id="systemName" placeholder="e.g. Main Stage Upstage Wall" value="Main Stage Wall">
+        </div>
+        <div class="form-group">
+            <label for="processor">Main Processor:</label>
+            <select id="processor" onchange="updateRoutingPreference()">
+                <option value="MCTRL4K">MCTRL4K (Supports 1x CVT4K-S)</option>
+                <option value="VX1000">VX1000 (Supports 1x CVT10-S)</option>
+                <option value="MCTRL660">MCTRL660 (Direct - 4 Ports)</option>
+                <option value="MCTRL660PRO">MCTRL660 Pro (Direct - 6 Ports)</option>
+                <option value="H5">H5 (Supports 3x CVT4K-S)</option>
+                <option value="H9">H9 (Supports 5x CVT4K-S)</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="form-row">
+        <div class="form-group">
+            <label for="product">LED Product:</label>
+            <select id="product" onchange="updateRoutingPreference()">
+                <option value="AR39,128,256,horizontal">AR3.9 (128x256)</option>
+                <option value="AR39MINI,128,128,horizontal">AR3.9 MINI (128x128)</option>
+                <option value="EZ26,192,192,vertical">EZ/coLEDer 2.6 (192x192)</option>
+                <option value="S36,128,128,vertical">S3.6/FLEX (128x128)</option>
+                <option value="custom">Custom...</option>
+            </select>
+            <div id="custom-res-container" style="display: none; gap: 10px; margin-top: 10px;">
+                <div style="flex: 1;">
+                    <label for="customW" style="font-size: 0.75rem; color: var(--text-muted);">Width (px):</label>
+                    <input type="number" id="customW" min="8" value="128" onchange="calculateAndRender(true)">
+                </div>
+                <div style="flex: 1;">
+                    <label for="customH" style="font-size: 0.75rem; color: var(--text-muted);">Height (px):</label>
+                    <input type="number" id="customH" min="8" value="128" onchange="calculateAndRender(true)">
+                </div>
+                <div style="flex: 1;">
+                    <label for="rxCard" style="font-size: 0.75rem; color: var(--text-muted);">RX Card:</label>
+                    <select id="rxCard" onchange="calculateAndRender(true)">
+                        <option value="1">1G</option>
+                        <option value="5">5G</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="form-group" id="auto-routing-controls">
+            <label for="routing">Auto-Routing Mode:</label>
+            <select id="routing" onchange="calculateAndRender(true)">
+                <option value="horizontal-serpentine">Horizontal (Serpentine)</option>
+                <option value="horizontal-standard">Horizontal (Standard L->R)</option>
+                <option value="vertical-serpentine">Vertical (Serpentine)</option>
+                <option value="vertical-standard">Vertical (Standard T->B)</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="form-row" id="grid-dimensions">
+        <div class="form-group">
+            <label for="columns">Max Grid Columns:</label>
+            <input type="number" id="columns" min="1" value="12" onchange="calculateAndRender(false)">
+        </div>
+        <div class="form-group">
+            <label for="rows">Max Grid Rows:</label>
+            <input type="number" id="rows" min="1" value="5" onchange="calculateAndRender(false)">
+        </div>
+    </div>
+
+    <div class="modifiers-bar" id="half-panel-controls">
+        <div style="flex: 1; min-width: 150px; border-right: 1px solid var(--border-color); padding-right: 15px;">
+            <label class="checkbox-container">
+                <input type="checkbox" id="useHalfPanels" onchange="toggleHalfPanels()">
+                <strong style="color: var(--neon);">Apply Half Panels</strong>
+            </label>
+        </div>
+        <div style="flex: 1; min-width: 150px; display: flex; flex-direction: column;">
+            <select id="halfPanelEdge" onchange="calculateAndRender(true)" disabled style="padding: 6px; font-size: 0.85rem;">
+                <option value="top">To Top Edge</option>
+                <option value="bottom">To Bottom Edge</option>
+                <option value="left">To Left Edge</option>
+                <option value="right">To Right Edge</option>
+            </select>
+        </div>
+    </div>
+    
+    <div class="form-row" id="manual-actions" style="display: none; background: #111118; padding: 15px; border-radius: 4px; border: 1px solid var(--border-color); align-items: flex-end; gap: 15px; flex-wrap: wrap;">
+        <div style="flex: 1 1 200px;">
+            <label for="manual-port-select" style="color: var(--neon); margin-bottom: 6px; display: block;">Target Output Port:</label>
+            <select id="manual-port-select" style="width: 100%; height: 42px; box-sizing: border-box; margin: 0;"></select>
+        </div>
+        <div style="display: flex; gap: 10px; flex: 1 1 300px;">
+            <button class="calc-btn secondary" style="flex: 1; min-width: 0; height: 42px; margin: 0; padding: 0 10px; box-sizing: border-box;" onclick="addManualUnit()">➕ Add Proc</button>
+            <button class="calc-btn secondary" style="flex: 1; min-width: 0; height: 42px; margin: 0; padding: 0 10px; box-sizing: border-box; color: #ffb84d;" onclick="removeManualUnit()">➖ Rem Proc</button>
+            <button class="calc-btn danger" style="flex: 1; min-width: 0; height: 42px; margin: 0; padding: 0 10px; box-sizing: border-box;" onclick="clearManualRoutes()">🗑️ Clear</button>
+        </div>
+    </div>
+
+    <div class="form-row" style="align-items: flex-end;">
+        <div class="form-group">
+            <label class="checkbox-container">
+                <input type="checkbox" id="showCanvas" onchange="toggleCanvas()" style="width: auto; margin: 0 10px 0 0;">
+                <strong>Show Unit Canvas Groupings</strong>
+            </label>
+        </div>
+    </div>
+
+    <div class="action-buttons" id="main-actions">
+        <button class="calc-btn" onclick="calculateAndRender(false)">🔄 Generate Layout</button>
+        <button class="calc-btn secondary" onclick="triggerImport()">📂 Load (.led)</button>
+        <button class="calc-btn secondary" onclick="exportToLED()">💾 Save (.led)</button>
+    </div>
+    
+    <input type="file" id="import-file" accept=".led,.csv" style="display:none;" onchange="importFromLED(event)">
+
+    <div id="results" class="results" style="display: none;"></div>
+</div>
+
+<div class="wall-outer-container" id="wall-outer-container">
+    <div class="wall-wrapper" id="wall-wrapper">
+        <div class="wall-grid" id="wall-grid"></div>
+        <svg id="overlay-svg"></svg>
+        <svg id="live-svg"></svg>
+        <div class="interaction-grid" id="interaction-grid"></div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        updateRoutingPreference();
+        calculateAndRender(false);
+        
+        const loadText = document.getElementById('loading-text');
+        const loader = document.getElementById('loading-screen');
+        
+        const loadingMessages = [
+            "DELETING SOUTH CAROLINA...", "DROPPING THE BALL...", "BECOMING SELF AWARE...",
+            "CABLING INCORRECTLY...", "IGNORING THE DOCUMENTS...", "BLAMING AUDIO...",
+            "LOSING THE MAPPING FILE...", "GUESSING THE IP ADDRESS...", "RETICULATING SPLINES...",
+            "CALIBRATING CAT5 CABLES...", "UNTANGLING FIBER OPTICS...", "DOWNLOADING MORE RAM...",
+            "IGNITING RECEIVING CARDS...", "NEGOTIATING GENLOCK...", "SYNCING TO 60HZ...",
+            "LOOKING FOR DEAD PIXELS...", "KICKING THE RACK...", "PLUGGING IN THE ETHERCON...",
+            "UNMUTING THE PROCESSOR...", "CHARGING THE CAPACITORS...", "SEARCHING FOR REDUNDANCY...",
+            "BYPASSING THE SCALER...", "FLIPPING THE DIP SWITCHES...", "WARMING UP THE PIXELS...",
+            "COMPILING RASTER DATA...", "SENDING PING TO NOVASTAR...", "TRIPPING OVER POWERCON..."
+        ];
+
+        for (let i = loadingMessages.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [loadingMessages[i], loadingMessages[j]] = [loadingMessages[j], loadingMessages[i]];
+        }
+        const selected = loadingMessages.slice(0, 5);
+
+        setTimeout(() => loadText.innerText = selected[0], 500);
+        setTimeout(() => loadText.innerText = selected[1], 1700);
+        setTimeout(() => loadText.innerText = selected[2], 2900);
+        setTimeout(() => loadText.innerText = selected[3], 4100);
+        setTimeout(() => loadText.innerText = selected[4], 5300);
+        setTimeout(() => loadText.innerText = "SYSTEM READY", 6500);
+        
+        setTimeout(() => {
+            try {
+                updateRoutingPreference();
+                calculateAndRender(false);
+            } catch (err) {
+                console.error("Initialization Failed:", err);
+            }
+        }, 100);
+
+        setTimeout(() => {
+            loader.classList.add('fade-out');
+            setTimeout(() => loader.style.display = 'none', 500);
+        }, 7500);
+    });
+
+    const BASE_PIXELS_PER_PORT = 655360; 
+    const portColors = ['#e6194B', '#3cb44b', '#ffe119', '#f58231', '#911eb4', '#42d4f4', '#f032e6', '#bfef45', '#fabed4', '#469990', '#dcbeff', '#9A6324', '#fffac8', '#800000', '#aaffc3'];
+    const converterColors = ['#42d4f4', '#3cb44b', '#e6194B', '#911eb4', '#fd7e14', '#f032e6', '#ffe119'];
+
+    const procSpecs = {
+        'MCTRL4K': { cvtType: 'CVT4K-S', primaryPerCVT: 8, cvtPerProc: 1, maxPixels: 8847360 },
+        'VX1000': { cvtType: 'CVT10-S', primaryPerCVT: 5, cvtPerProc: 1, maxPixels: 6500000 },
+        'MCTRL660': { cvtType: 'Direct', primaryPerCVT: 4, cvtPerProc: 1, maxPixels: 2304000 },
+        'MCTRL660PRO': { cvtType: 'Direct', primaryPerCVT: 6, cvtPerProc: 1, maxPixels: 2304000 },
+        'H5': { cvtType: 'CVT4K-S', primaryPerCVT: 8, cvtPerProc: 3, maxPixels: 35389440 },
+        'H9': { cvtType: 'CVT4K-S', primaryPerCVT: 8, cvtPerProc: 5, maxPixels: 70778880 }
+    };
+
+    let appMode = 'grid'; 
+    let gridState = []; 
+    let currentCols = 0, currentRows = 0;
+    
+    let manualPaths = {}; 
+    let activePath = [];  
+    let isDrawingPath = false; 
+    let forcedCvtGroups = 1; 
+    
+    let isDragging = false;
+    let dragTargetState = null;
+
+    window.addEventListener('pointerup', () => { 
+        if (appMode === 'grid' && isDragging) { 
+            isDragging = false; 
+            calculateAndRender(true); 
+        } 
+    });
+    
+    window.addEventListener('touchend', () => {
+        if (appMode === 'grid' && isDragging) {
+            isDragging = false;
+            calculateAndRender(true);
+        }
+    });
+
+    function setAppMode(mode) {
+        appMode = mode;
+        document.getElementById('btn-mode-grid').classList.toggle('active', mode === 'grid');
+        document.getElementById('btn-mode-route').classList.toggle('active', mode === 'route');
+        
+        document.getElementById('instruction-grid').style.display = mode === 'grid' ? 'block' : 'none';
+        document.getElementById('instruction-route').style.display = mode === 'route' ? 'block' : 'none';
+        
+        document.getElementById('auto-routing-controls').style.display = mode === 'grid' ? 'flex' : 'none';
+        document.getElementById('grid-dimensions').style.display = mode === 'grid' ? 'flex' : 'none';
+        document.getElementById('half-panel-controls').style.display = mode === 'grid' ? 'flex' : 'none';
+        
+        document.getElementById('main-actions').style.display = mode === 'grid' ? 'flex' : 'none';
+        document.getElementById('manual-actions').style.display = mode === 'route' ? 'flex' : 'none';
+
+        isDrawingPath = false;
+        activePath = [];
+        drawLivePath();
+        if (mode === 'route') generateManualPortOptions();
+        calculateAndRender(true);
+    }
+
+    function toggleHalfPanels() {
+        const isChecked = document.getElementById('useHalfPanels').checked;
+        document.getElementById('halfPanelEdge').disabled = !isChecked;
+        calculateAndRender(true);
+    }
+
+    function getPanelType(x, y) {
+        if (!gridState[x] || !gridState[x][y]) return 'empty';
+        const useHalf = document.getElementById('useHalfPanels').checked;
+        if (!useHalf) return 'full';
+        
+        const edge = document.getElementById('halfPanelEdge').value;
+        
+        if (edge === 'top') {
+            let isTop = true;
+            for (let i = 0; i < y; i++) { if (gridState[x] && gridState[x][i]) { isTop = false; break; } }
+            if (isTop) return 'top-half';
+        } else if (edge === 'bottom') {
+            let isBottom = true;
+            for (let i = y + 1; i < currentRows; i++) { if (gridState[x] && gridState[x][i]) { isBottom = false; break; } }
+            if (isBottom) return 'bottom-half';
+        } else if (edge === 'left') {
+            let isLeft = true;
+            for (let i = 0; i < x; i++) { if (gridState[i] && gridState[i][y]) { isLeft = false; break; } }
+            if (isLeft) return 'left-half';
+        } else if (edge === 'right') {
+            let isRight = true;
+            for (let i = x + 1; i < currentCols; i++) { if (gridState[i] && gridState[i][y]) { isRight = false; break; } }
+            if (isRight) return 'right-half';
+        }
+        
+        return 'full';
+    }
+
+    function getLetter(index) {
+        return index < 26 ? String.fromCharCode(65 + index) : String.fromCharCode(65 + Math.floor(index / 26) - 1) + String.fromCharCode(65 + (index % 26));
+    }
+
+    function getStrictHardwarePortInfo(absIdx, procKey, spec) {
+        let cvtGroup = Math.floor(absIdx / spec.primaryPerCVT);
+        let localId = (absIdx % spec.primaryPerCVT) + 1;
+        let procIndex = Math.floor(cvtGroup / spec.cvtPerProc);
+        
+        let unitIndex = cvtGroup; 
+        let redOffset = 0, reqExtRed = false;
+
+        if (procKey === 'MCTRL660') { unitIndex = cvtGroup * 2; reqExtRed = true; }
+        else if (procKey === 'MCTRL660PRO') { unitIndex = cvtGroup * 2; reqExtRed = true; }
+        else if (spec.cvtType === 'CVT4K-S') { redOffset = 8; }
+        else if (spec.cvtType === 'CVT10-S') { redOffset = 5; }
+
+        let unitLetter = getLetter(unitIndex);
+        let redUnitLetter = reqExtRed ? getLetter(unitIndex + 1) : unitLetter;
+        let redId = reqExtRed ? localId : (redOffset > 0 ? localId + redOffset : null);
+        
+        return { 
+            unitLetter, 
+            localId, 
+            redUnitLetter, 
+            redId, 
+            cvtId: cvtGroup,
+            procId: procIndex
+        };
+    }
+
+    function addManualUnit() {
+        forcedCvtGroups++;
+        generateManualPortOptions();
+    }
+
+    function removeManualUnit() {
+        if (forcedCvtGroups > 1) {
+            forcedCvtGroups--;
+            const procKey = document.getElementById('processor').value;
+            const spec = procSpecs[procKey];
+            
+            Object.keys(manualPaths).forEach(k => {
+                let info = getStrictHardwarePortInfo(parseInt(k), procKey, spec);
+                if (info.cvtId >= forcedCvtGroups) delete manualPaths[k];
+            });
+            generateManualPortOptions();
+            calculateAndRender(true);
+        }
+    }
+
+    function generateManualPortOptions() {
+        const procKey = document.getElementById('processor').value;
+        const spec = procSpecs[procKey];
+        const select = document.getElementById('manual-port-select');
+        let currentVal = select.value;
+        
+        select.innerHTML = '<option value="auto">Auto-Advance (Next Empty)</option>';
+        
+        let maxUsedAbsIdx = -1;
+        Object.keys(manualPaths).forEach(k => {
+            if (manualPaths[k] && manualPaths[k].length > 0) maxUsedAbsIdx = Math.max(maxUsedAbsIdx, parseInt(k));
+        });
+        
+        let nextEmptyAbsIdx = 0;
+        while (manualPaths[nextEmptyAbsIdx] && manualPaths[nextEmptyAbsIdx].length > 0) nextEmptyAbsIdx++;
+        
+        let maxAbsIdx = Math.max(maxUsedAbsIdx, nextEmptyAbsIdx);
+        let maxCvtGroup = Math.floor(maxAbsIdx / spec.primaryPerCVT);
+        
+        forcedCvtGroups = Math.max(forcedCvtGroups, maxCvtGroup + 1);
+        let totalPortsToShow = forcedCvtGroups * spec.primaryPerCVT;
+        
+        for (let i = 0; i < totalPortsToShow; i++) {
+            let info = getStrictHardwarePortInfo(i, procKey, spec);
+            let opt = document.createElement('option');
+            opt.value = i;
+            let inUse = (manualPaths[i] && manualPaths[i].length > 0) ? ' [IN USE]' : '';
+            let labelStr = `Card ${info.unitLetter} - Port ${info.localId}`;
+            opt.textContent = `${labelStr}${inUse}`;
+            select.appendChild(opt);
+        }
+        
+        if (currentVal && Array.from(select.options).some(o => o.value === currentVal)) {
+            select.value = currentVal;
+        } else if (currentVal !== 'auto') {
+            select.value = 'auto';
+        }
+    }
+
+    function getTargetManualIndex() {
+        const select = document.getElementById('manual-port-select');
+        if (select.value === 'auto') {
+            let i = 0;
+            while (manualPaths[i] && manualPaths[i].length > 0) i++;
+            return i;
+        }
+        return parseInt(select.value);
+    }
+
+    function clearManualRoutes() {
+        manualPaths = {};
+        forcedCvtGroups = 1;
+        isDrawingPath = false;
+        activePath = [];
+        drawLivePath();
+        generateManualPortOptions();
+        calculateAndRender(true);
+    }
+
+    function toggleCanvas() {
+        const wrapper = document.getElementById('wall-wrapper');
+        document.getElementById('showCanvas').checked ? wrapper.classList.add('show-canvas') : wrapper.classList.remove('show-canvas');
+    }
+
+    function updateRoutingPreference() {
+        const productSelect = document.getElementById('product');
+        const customContainer = document.getElementById('custom-res-container');
+        let routingSelect = document.getElementById('routing');
+        
+        if (productSelect.value === 'custom') {
+            customContainer.style.display = 'flex';
+            routingSelect.disabled = false;
+        } else {
+            customContainer.style.display = 'none';
+            const productVal = productSelect.value.split(',');
+            let routeMap = productVal[3];
+            if(routeMap === 'horizontal' || routeMap === 'horizontal-serpentine') routingSelect.value = 'horizontal-serpentine'; 
+            else if(routeMap === 'vertical' || routeMap === 'vertical-serpentine') routingSelect.value = 'vertical-serpentine';
+            
+            routingSelect.disabled = (productVal[0] === 'S36');
+        }
+        manualPaths = {}; 
+        forcedCvtGroups = 1;
+        if (appMode === 'route') generateManualPortOptions();
+        calculateAndRender(true);
+    }
+
+    function getRasterArea(panels, pW, pH) {
+        if (panels.length === 0) return 0;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        panels.forEach(p => {
+            let type = getPanelType(p.x, p.y);
+            let ox = 0, oy = 0, w = pW, h = pH;
+            if (type === 'top-half') { h = pH/2; oy = pH/2; }
+            else if (type === 'bottom-half') { h = pH/2; oy = 0; }
+            else if (type === 'left-half') { w = pW/2; ox = pW/2; }
+            else if (type === 'right-half') { w = pW/2; ox = 0; }
+            
+            minX = Math.min(minX, p.x * pW + ox);
+            maxX = Math.max(maxX, p.x * pW + ox + w);
+            minY = Math.min(minY, p.y * pH + oy);
+            maxY = Math.max(maxY, p.y * pH + oy + h);
+        });
+        return (maxX - minX) * (maxY - minY);
+    }
+
+    function getPanelCenter(x, y, cW, cH) {
+        let type = getPanelType(x, y);
+        let cx = x * cW + cW / 2;
+        let cy = y * cH + cH / 2;
+        if (type === 'top-half') cy = y * cH + 3 * cH / 4;
+        if (type === 'bottom-half') cy = y * cH + cH / 4;
+        if (type === 'left-half') cx = x * cW + 3 * cW / 4;
+        if (type === 'right-half') cx = x * cW + cW / 4;
+        return { cx, cy };
+    }
+
+    function guillotinePack(startCol, endCol, pW, pH, portLimit, routingMode) {
+        let allPorts = [];
+        let startY = 0, endY = currentRows - 1;
+        
+        let regions = [{minX: startCol, maxX: endCol, minY: startY, maxY: endY}];
+        
+        while (regions.length > 0) {
+            let reg = regions.pop();
+            
+            let activeInReg = [];
+            for(let y = reg.minY; y <= reg.maxY; y++) {
+                for(let x = reg.minX; x <= reg.maxX; x++) {
+                    if(gridState[x] && gridState[x][y]) activeInReg.push({x, y});
+                }
+            }
+            if(activeInReg.length === 0) continue;
+            
+            if (routingMode.startsWith('horizontal')) {
+                let rowPanels = activeInReg.filter(p => p.y === reg.minY);
+                rowPanels.sort((a,b) => a.x - b.x); 
+                
+                if (getRasterArea(rowPanels, pW, pH) <= portLimit) {
+                    let portPanels = [];
+                    let y = reg.minY;
+                    while (y <= reg.maxY) {
+                        let candidateRow = activeInReg.filter(p => p.y === y);
+                        candidateRow.sort((a,b) => a.x - b.x);
+                        let testPanels = [...portPanels, ...candidateRow];
+                        if (candidateRow.length > 0 && getRasterArea(testPanels, pW, pH) <= portLimit) {
+                            portPanels.push(...candidateRow);
+                            y++;
+                        } else {
+                            if (candidateRow.length === 0) y++; 
+                            else break;
+                        }
+                    }
+                    
+                    if (portPanels.length > 0) {
+                        let isSerp = routingMode.includes('serpentine');
+                        let portMinY = Math.min(...portPanels.map(p => p.y));
+                        portPanels.sort((a, b) => {
+                            if (a.y !== b.y) return a.y - b.y;
+                            let localRow = a.y - portMinY;
+                            let isRightToLeft = isSerp && (localRow % 2 !== 0);
+                            return isRightToLeft ? b.x - a.x : a.x - b.x;
+                        });
+                        allPorts.push({panels: portPanels});
+                    }
+                    
+                    if (y <= reg.maxY) {
+                        regions.push({minX: reg.minX, maxX: reg.maxX, minY: y, maxY: reg.maxY});
+                    }
+                } else {
+                    let splitX = reg.maxX;
+                    let testPanels = [];
+                    for(let i=0; i<rowPanels.length; i++) {
+                        testPanels.push(rowPanels[i]);
+                        if (getRasterArea(testPanels, pW, pH) > portLimit) {
+                            splitX = rowPanels[i].x - 1;
+                            break;
+                        }
+                    }
+                    if (splitX < reg.minX) splitX = reg.minX; 
+                    
+                    let regRight = {minX: splitX + 1, maxX: reg.maxX, minY: reg.minY, maxY: reg.maxY};
+                    let regLeft = {minX: reg.minX, maxX: splitX, minY: reg.minY, maxY: reg.maxY};
+                    
+                    regions.push(regRight);
+                    regions.push(regLeft);
+                }
+            } else {
+                let colPanels = activeInReg.filter(p => p.x === reg.minX);
+                colPanels.sort((a,b) => a.y - b.y);
+                
+                if (getRasterArea(colPanels, pW, pH) <= portLimit) {
+                    let portPanels = [];
+                    let x = reg.minX;
+                    while (x <= reg.maxX) {
+                        let candidateCol = activeInReg.filter(p => p.x === x);
+                        candidateCol.sort((a,b) => a.y - b.y);
+                        let testPanels = [...portPanels, ...candidateCol];
+                        if (candidateCol.length > 0 && getRasterArea(testPanels, pW, pH) <= portLimit) {
+                            portPanels.push(...candidateCol);
+                            x++;
+                        } else {
+                            if (candidateCol.length === 0) x++;
+                            else break;
+                        }
+                    }
+                    
+                    if (portPanels.length > 0) {
+                        let isSerp = routingMode.includes('serpentine');
+                        let portMinX = Math.min(...portPanels.map(p => p.x));
+                        portPanels.sort((a, b) => {
+                            if (a.x !== b.x) return a.x - b.x;
+                            let localCol = a.x - portMinX;
+                            let isBottomToTop = isSerp && (localCol % 2 !== 0);
+                            return isBottomToTop ? b.y - a.y : a.y - b.y;
+                        });
+                        allPorts.push({panels: portPanels});
+                    }
+                    
+                    if (x <= reg.maxX) {
+                        regions.push({minX: x, maxX: reg.maxX, minY: reg.minY, maxY: reg.maxY});
+                    }
+                } else {
+                    let splitY = reg.maxY;
+                    let testPanels = [];
+                    for(let i=0; i<colPanels.length; i++) {
+                        testPanels.push(colPanels[i]);
+                        if (getRasterArea(testPanels, pW, pH) > portLimit) {
+                            splitY = colPanels[i].y - 1;
+                            break;
+                        }
+                    }
+                    if (splitY < reg.minY) splitY = reg.minY; 
+                    
+                    let regBottom = {minX: reg.minX, maxX: reg.maxX, minY: splitY + 1, maxY: reg.maxY};
+                    let regTop = {minX: reg.minX, maxX: reg.maxX, minY: reg.minY, maxY: splitY};
+                    
+                    regions.push(regBottom);
+                    regions.push(regTop);
+                }
+            }
+        }
+        return allPorts;
+    }
+    
+    function drawLivePath() {
+        const svg = document.getElementById('live-svg');
+        svg.innerHTML = '';
+        if (!isDrawingPath || activePath.length === 0) return;
+
+        let pW = parseInt(document.getElementById('customW').value) || 128;
+        let pH = parseInt(document.getElementById('customH').value) || 128;
+        const prod = document.getElementById('product').value;
+        if (prod !== 'custom') {
+            pW = parseInt(prod.split(',')[1]);
+            pH = parseInt(prod.split(',')[2]);
+        }
+
+        const bSize = 40; 
+        const cW = bSize * (pW/128);
+        const cH = bSize * (pH/128);
+        const rW = currentCols * cW;
+        const rH = currentRows * cH;
+        svg.setAttribute('viewBox', `0 0 ${rW} ${rH}`);
+
+        let pathStr = activePath.map((pan, idx) => {
+            let center = getPanelCenter(pan.x, pan.y, cW, cH);
+            return `${idx===0?'M':'L'} ${center.cx} ${center.cy}`;
+        }).join(' ');
+        
+        let path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', pathStr); 
+        path.setAttribute('stroke', '#fff'); 
+        path.setAttribute('stroke-width', '4'); 
+        path.setAttribute('fill', 'none'); 
+        path.style.filter = "drop-shadow(0 0 5px var(--neon))";
+        svg.appendChild(path);
+
+        let startCenter = getPanelCenter(activePath[0].x, activePath[0].y, cW, cH);
+        let circ = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circ.setAttribute('cx', startCenter.cx); 
+        circ.setAttribute('cy', startCenter.cy); 
+        circ.setAttribute('r', '8'); 
+        circ.setAttribute('fill', '#fff'); 
+        circ.style.filter = "drop-shadow(0 0 5px var(--neon))";
+        svg.appendChild(circ);
+        
+        for(let j=0; j<activePath.length-1; j++) {
+            let c1 = getPanelCenter(activePath[j].x, activePath[j].y, cW, cH);
+            let c2 = getPanelCenter(activePath[j+1].x, activePath[j+1].y, cW, cH);
+            let ang = Math.atan2(c2.cy-c1.cy, c2.cx-c1.cx) * 180 / Math.PI;
+            let tri = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+            tri.setAttribute('points', '-8,-6 8,0 -8,6'); 
+            tri.setAttribute('fill', '#fff'); 
+            tri.setAttribute('transform', `translate(${c1.cx}, ${c1.cy}) rotate(${ang})`);
+            tri.style.filter = "drop-shadow(0 0 3px #fff)";
+            svg.appendChild(tri);
+        }
+    }
+
+    function calculateAndRender(keepState = false) {
+        let pW, pH, currentPortLimit;
+        const productSelect = document.getElementById('product');
+        if (productSelect.value === 'custom') {
+            pW = parseInt(document.getElementById('customW').value) || 128;
+            pH = parseInt(document.getElementById('customH').value) || 128;
+            currentPortLimit = BASE_PIXELS_PER_PORT * (parseInt(document.getElementById('rxCard').value) === 5 ? 4.42 : 1);
+        } else {
+            const prod = productSelect.value.split(',');
+            pW = parseInt(prod[1]); pH = parseInt(prod[2]);
+            currentPortLimit = BASE_PIXELS_PER_PORT;
+        }
+
+        const cols = parseInt(document.getElementById('columns').value), rows = parseInt(document.getElementById('rows').value);
+        const routingMode = document.getElementById('routing').value, procKey = document.getElementById('processor').value, spec = procSpecs[procKey];
+        const errorBox = document.getElementById('error-box');
+        errorBox.style.display = 'none';
+
+        if (!keepState || cols !== currentCols || rows !== currentRows) {
+            gridState = Array.from({length: cols}, () => Array(rows).fill(true));
+            currentCols = cols; currentRows = rows;
+            manualPaths = {}; 
+            forcedCvtGroups = 1;
+            if (appMode === 'route') generateManualPortOptions();
+        } else {
+            Object.keys(manualPaths).forEach(key => {
+                let validPanels = manualPaths[key].filter(p => gridState[p.x] && gridState[p.x][p.y]);
+                if (validPanels.length > 0) {
+                    manualPaths[key] = validPanels;
+                } else {
+                    delete manualPaths[key];
+                }
+            });
+            if (appMode === 'route') generateManualPortOptions();
+        }
+
+        let allPorts = [], totalSystemRasterArea = 0, currentUnitIndex = 0, totalPhysicalProcs = 0;
+
+        if (appMode === 'grid') {
+            // FIX: Always use the single card limit for routing geometry, regardless of H5/H9 processor capacity.
+            let portsPerChunk = spec.primaryPerCVT;
+            let maxPxPerChunk = spec.maxPixels / spec.cvtPerProc;
+            
+            let greedyChunks = [];
+            let tempStartCol = 0;
+            
+            while (tempStartCol < cols) {
+                let hasActive = false;
+                for(let x=tempStartCol; x<cols; x++) {
+                    for(let y=0; y<rows; y++) { if(gridState[x] && gridState[x][y]) hasActive = true; }
+                    if(hasActive) { tempStartCol = x; break; }
+                }
+                if (!hasActive) break;
+
+                let tempEndCol = tempStartCol;
+                while (tempEndCol < cols) {
+                    let testPorts = guillotinePack(tempStartCol, tempEndCol, pW, pH, currentPortLimit, routingMode);
+                    let totalPx = testPorts.reduce((sum, port) => sum + getRasterArea(port.panels, pW, pH), 0);
+                    
+                    if (testPorts.length <= portsPerChunk && totalPx <= maxPxPerChunk) {
+                        tempEndCol++;
+                    } else {
+                        break;
+                    }
+                }
+                if (tempEndCol === tempStartCol) tempEndCol++;
+                greedyChunks.push({start: tempStartCol, end: tempEndCol - 1});
+                tempStartCol = tempEndCol;
+            }
+
+            let numProcs = greedyChunks.length;
+            let finalChunks = greedyChunks; 
+
+            if (numProcs > 1) {
+                let minCol = greedyChunks[0].start;
+                let maxCol = greedyChunks[numProcs - 1].end;
+                let activeColsCount = maxCol - minCol + 1;
+                
+                let baseCols = Math.floor(activeColsCount / numProcs);
+                let remainder = activeColsCount % numProcs;
+                
+                let balancedChunks = [];
+                let currentOffset = minCol;
+                let isValid = true;
+                
+                for (let i = 0; i < numProcs; i++) {
+                    let chunkCols = baseCols + (i < remainder ? 1 : 0);
+                    if (chunkCols === 0) continue;
+                    
+                    let endCol = currentOffset + chunkCols - 1;
+                    let testPorts = guillotinePack(currentOffset, endCol, pW, pH, currentPortLimit, routingMode);
+                    let totalPx = testPorts.reduce((sum, port) => sum + getRasterArea(port.panels, pW, pH), 0);
+                    
+                    if (testPorts.length > portsPerChunk || totalPx > maxPxPerChunk) {
+                        isValid = false; break;
+                    }
+                    
+                    balancedChunks.push({start: currentOffset, end: endCol});
+                    currentOffset = endCol + 1;
+                }
+                
+                if (isValid && balancedChunks.length === numProcs) {
+                    finalChunks = balancedChunks;
+                }
+            }
+
+            for (let i = 0; i < finalChunks.length; i++) {
+                let chunk = finalChunks[i];
+                let bestPorts = guillotinePack(chunk.start, chunk.end, pW, pH, currentPortLimit, routingMode);
+                
+                let baseAbsIdx = i * portsPerChunk;
+
+                bestPorts.forEach((p, idx) => { 
+                    let absIdx = baseAbsIdx + idx;
+                    let info = getStrictHardwarePortInfo(absIdx, procKey, spec);
+                    
+                    p.cvtId = info.cvtId; 
+                    p.unitLetter = info.unitLetter; 
+                    p.localId = info.localId; 
+                    p.redUnit = info.redUnitLetter; 
+                    p.redId = info.redId; 
+                    p.procId = info.procId;
+                });
+                
+                allPorts.push(...bestPorts);
+            }
+        } else {
+            Object.keys(manualPaths).forEach(key => {
+                let absIdx = parseInt(key);
+                let path = manualPaths[absIdx];
+                if (!path || path.length === 0) return;
+
+                let info = getStrictHardwarePortInfo(absIdx, procKey, spec);
+
+                allPorts.push({
+                    panels: [...path],
+                    cvtId: info.cvtId,
+                    unitLetter: info.unitLetter,
+                    localId: info.localId,
+                    redUnit: info.redUnitLetter,
+                    redId: info.redId,
+                    procId: info.procId
+                });
+            });
+        }
+
+        let nProcs = 0, nTransports = 0;
+        if (allPorts.length > 0) {
+            allPorts.forEach(p => {
+                totalSystemRasterArea += getRasterArea(p.panels, pW, pH);
+            });
+            
+            let uniqueProcs = new Set(allPorts.map(p => p.procId)); 
+            let uniqueTransports = new Set(allPorts.map(p => p.cvtId)); 
+            
+            if (procKey.includes('660')) {
+                let usedUnits = new Set();
+                allPorts.forEach(p => {
+                    usedUnits.add(p.unitLetter);
+                    if(p.unitLetter !== p.redUnit) usedUnits.add(p.redUnit);
+                });
+                nProcs = usedUnits.size;
+                nTransports = nProcs; 
+            } else {
+                nProcs = uniqueProcs.size;
+                nTransports = uniqueTransports.size;
+            }
+        }
+
+        if (totalSystemRasterArea > spec.maxPixels * Math.max(1, nProcs)) {
+            errorBox.innerHTML = `⚠️ BANDWIDTH ERROR: Hardware capacity exceeded by System Raster Area.`;
+            errorBox.style.display = 'block';
+        }
+
+        let activePanelList = [];
+        for(let x=0; x<cols; x++){
+            for(let y=0; y<rows; y++){
+                if(gridState[x] && gridState[x][y]) activePanelList.push({x,y});
+            }
+        }
+        
+        let wallW = 0, wallH = 0;
+        if (activePanelList.length) {
+            let minGridX = Math.min(...activePanelList.map(p=>p.x));
+            let maxGridX = Math.max(...activePanelList.map(p=>p.x));
+            let minGridY = Math.min(...activePanelList.map(p=>p.y));
+            let maxGridY = Math.max(...activePanelList.map(p=>p.y));
+            
+            wallW = (maxGridX - minGridX + 1) * pW;
+            wallH = (maxGridY - minGridY + 1) * pH;
+            
+            let useHalf = document.getElementById('useHalfPanels').checked;
+            let edge = document.getElementById('halfPanelEdge').value;
+            if (useHalf) {
+                if (edge === 'top') wallH -= pH/2;
+                if (edge === 'bottom') wallH -= pH/2;
+                if (edge === 'left') wallW -= pW/2;
+                if (edge === 'right') wallW -= pW/2;
+            }
+        }
+
+        document.getElementById('results').style.display = 'block';
+        document.getElementById('results').innerHTML = `
+            <div class="results-flex">
+                <div class="results-box"><strong>Processors Required</strong><span>${Math.max(1, nProcs)}x ${procKey}</span></div>
+                <div class="results-box"><strong>Transports Required</strong><span>${Math.max(1, nTransports)}x ${spec.cvtType}</span></div>
+                <div class="results-box"><strong>Wall Resolution</strong><span>${wallW} x ${wallH}</span></div>
+            </div>
+            <details><summary>View System Breakdown</summary><div id="breakdown-content"></div></details>
+        `;
+        let bContent = document.getElementById('breakdown-content');
+        bContent.innerHTML = `<p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:10px;">Total Combined Raster Memory: <strong>${totalSystemRasterArea.toLocaleString()} pixels</strong></p>`;
+        
+        let renderedUnits = new Set();
+        allPorts.sort((a,b) => {
+            if(a.cvtId !== b.cvtId) return a.cvtId - b.cvtId;
+            return a.localId - b.localId;
+        });
+
+        allPorts.forEach(p => {
+            if (renderedUnits.has(p.unitLetter)) return;
+            renderedUnits.add(p.unitLetter);
+            let unitPorts = allPorts.filter(port => port.unitLetter === p.unitLetter);
+            
+            let minPx = Infinity, maxPx = -Infinity, minPy = Infinity, maxPy = -Infinity;
+            unitPorts.forEach(port => {
+                port.panels.forEach(pan => {
+                    let type = getPanelType(pan.x, pan.y);
+                    let ox = 0, oy = 0, w = pW, h = pH;
+                    if (type === 'top-half') { oy = pH/2; h = pH/2; }
+                    else if (type === 'bottom-half') { oy = 0; h = pH/2; }
+                    else if (type === 'left-half') { ox = pW/2; w = pW/2; }
+                    else if (type === 'right-half') { ox = 0; w = pW/2; }
+                    
+                    minPx = Math.min(minPx, pan.x * pW + ox); 
+                    maxPx = Math.max(maxPx, pan.x * pW + ox + w);
+                    minPy = Math.min(minPy, pan.y * pH + oy); 
+                    maxPy = Math.max(maxPy, pan.y * pH + oy + h);
+                });
+            });
+            let cW = maxPx - minPx; let cH = maxPy - minPy;
+            if(cW < 0) cW = 0; if(cH < 0) cH = 0;
+            
+            bContent.innerHTML += `<div class="converter-header" style="color:${converterColors[(renderedUnits.size - 1) % 7]}">Card ${p.unitLetter} <span class="canvas-stat">${cW} x ${cH}</span></div><ul>` + 
+                unitPorts.map(port => {
+                    let portRasterArea = getRasterArea(port.panels, pW, pH);
+                    let pct = (portRasterArea / currentPortLimit * 100).toFixed(1);
+                    let pctColor = pct > 95 ? 'var(--danger)' : (pct > 80 ? '#ffb84d' : 'var(--text-muted)');
+                    let portLabel = `${port.unitLetter}${port.localId}`;
+                    let redLabel = port.redId ? `<span style="color:var(--text-muted); font-size: 11px;">(Red: ${port.redUnit}${port.redId})</span>` : '';
+                    return `<li>Port ${portLabel} ${redLabel}: ${port.panels.length} panels <span style="color:${pctColor}; font-size: 11px; margin-left: 5px;">[${pct}% Raster Load]</span></li>`;
+                }).join('') + `</ul>`;
+        });
+
+        document.getElementById('wall-outer-container').style.display = 'flex';
+        renderWall(cols, rows, pW, pH, allPorts, currentPortLimit);
+    }
+
+    function renderWall(cols, rows, pW, pH, ports, portLimit) {
+        const wrapper = document.getElementById('wall-wrapper'), grid = document.getElementById('wall-grid'), svg = document.getElementById('overlay-svg'), iGrid = document.getElementById('interaction-grid');
+        grid.innerHTML = ''; svg.innerHTML = ''; iGrid.innerHTML = '';
+        const bSize = 40, cW = bSize * (pW/128), cH = bSize * (pH/128), rW = cols * cW, rH = rows * cH;
+        wrapper.style.width = `100%`; wrapper.style.maxWidth = `${rW}px`; wrapper.style.aspectRatio = `${rW}/${rH}`; wrapper.style.height = `auto`;
+        grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`; grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+        iGrid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`; iGrid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+        svg.style.width = `100%`; svg.style.height = `100%`; svg.setAttribute('viewBox', `0 0 ${rW} ${rH}`);
+
+        for(let y=0; y<rows; y++) {
+            for(let x=0; x<cols; x++) {
+                
+                let cellWrapper = document.createElement('div');
+                cellWrapper.style.gridColumn = x+1;
+                cellWrapper.style.gridRow = y+1;
+                cellWrapper.style.position = 'relative';
+                cellWrapper.style.display = 'flex';
+                cellWrapper.style.width = '100%';
+                cellWrapper.style.height = '100%';
+
+                let type = getPanelType(x, y);
+
+                if (gridState[x] && gridState[x][y]) {
+                    let pBg = document.createElement('div');
+                    pBg.className = 'panel ' + type;
+                    cellWrapper.appendChild(pBg);
+                } else {
+                    let s = document.createElement('div'); 
+                    s.className = 'empty-slot'; 
+                    cellWrapper.appendChild(s);
+                }
+
+                grid.appendChild(cellWrapper);
+
+                let i = document.createElement('div'); i.className = 'interaction-cell ' + type; i.style.gridColumn = x+1; i.style.gridRow = y+1;
+                
+                i.setAttribute('data-x', x);
+                i.setAttribute('data-y', y);
+
+                i.addEventListener('pointerdown', e => { 
+                    e.preventDefault(); 
+                    if (appMode === 'grid') {
+                        isDragging = true; dragTargetState = !gridState[x][y]; gridState[x][y] = dragTargetState; i.classList.add(dragTargetState?'preview-add':'preview-remove'); 
+                    } else if (appMode === 'route') {
+                        if (!gridState[x] || !gridState[x][y]) return; 
+                        
+                        let foundAbsIdx = Object.keys(manualPaths).find(k => manualPaths[k].some(p => p.x === x && p.y === y));
+                        if (!isDrawingPath) {
+                            if (foundAbsIdx !== undefined) {
+                                delete manualPaths[foundAbsIdx];
+                                generateManualPortOptions();
+                                calculateAndRender(true);
+                            } else {
+                                isDrawingPath = true;
+                                activePath = [{x, y}];
+                                i.classList.add('preview-route');
+                                drawLivePath();
+                            }
+                        } else {
+                            let targetIdx = getTargetManualIndex();
+                            if (foundAbsIdx === undefined && !activePath.some(p => p.x === x && p.y === y)) {
+                                let tempPath = [...activePath, {x, y}];
+                                if (getRasterArea(tempPath, pW, pH) <= portLimit) {
+                                    activePath.push({x, y});
+                                }
+                            }
+                            manualPaths[targetIdx] = [...activePath];
+                            isDrawingPath = false;
+                            activePath = [];
+                            
+                            const select = document.getElementById('manual-port-select');
+                            if (select.value !== 'auto') { select.value = targetIdx + 1; }
+                            
+                            generateManualPortOptions();
+                            drawLivePath();
+                            calculateAndRender(true);
+                        }
+                    }
+                });
+
+                i.addEventListener('pointerenter', () => { 
+                    if (appMode === 'grid') {
+                        if(isDragging && gridState[x][y] !== dragTargetState) { gridState[x][y] = dragTargetState; i.classList.add(dragTargetState?'preview-add':'preview-remove'); } 
+                    } else if (appMode === 'route' && isDrawingPath) {
+                        if (!gridState[x] || !gridState[x][y]) return;
+                        let inActive = activePath.some(p => p.x === x && p.y === y);
+                        let inManual = Object.values(manualPaths).some(path => path.some(p => p.x === x && p.y === y));
+                        if (!inActive && !inManual) {
+                            let tempPath = [...activePath, {x, y}];
+                            if (getRasterArea(tempPath, pW, pH) <= portLimit) {
+                                activePath.push({x, y});
+                                i.classList.add('preview-route');
+                                drawLivePath();
+                            }
+                        }
+                    }
+                });
+                
+                i.addEventListener('touchstart', e => { 
+                    e.preventDefault(); 
+                    if (appMode === 'grid') {
+                        isDragging = true; dragTargetState = !gridState[x][y]; gridState[x][y] = dragTargetState; i.classList.add(dragTargetState?'preview-add':'preview-remove'); 
+                    } else if (appMode === 'route') {
+                        if (!gridState[x] || !gridState[x][y]) return; 
+                        let foundAbsIdx = Object.keys(manualPaths).find(k => manualPaths[k].some(p => p.x === x && p.y === y));
+                        if (!isDrawingPath) {
+                            if (foundAbsIdx !== undefined) {
+                                delete manualPaths[foundAbsIdx];
+                                generateManualPortOptions();
+                                calculateAndRender(true);
+                            } else {
+                                isDrawingPath = true;
+                                activePath = [{x, y}];
+                                i.classList.add('preview-route');
+                                drawLivePath();
+                            }
+                        } else {
+                            let targetIdx = getTargetManualIndex();
+                            if (foundAbsIdx === undefined && !activePath.some(p => p.x === x && p.y === y)) {
+                                let tempPath = [...activePath, {x, y}];
+                                if (getRasterArea(tempPath, pW, pH) <= portLimit) {
+                                    activePath.push({x, y});
+                                }
+                            }
+                            manualPaths[targetIdx] = [...activePath];
+                            isDrawingPath = false;
+                            activePath = [];
+                            
+                            const select = document.getElementById('manual-port-select');
+                            if (select.value !== 'auto') { select.value = targetIdx + 1; }
+                            
+                            generateManualPortOptions();
+                            drawLivePath();
+                            calculateAndRender(true);
+                        }
+                    }
+                }, {passive: false});
+
+                iGrid.appendChild(i);
+            }
+        }
+
+        iGrid.addEventListener('touchmove', e => {
+            e.preventDefault(); 
+            if (!isDragging && !isDrawingPath) return;
+            let touch = e.touches[0];
+            let target = document.elementFromPoint(touch.clientX, touch.clientY);
+            
+            if (target && target.classList.contains('interaction-cell')) {
+                let tx = parseInt(target.getAttribute('data-x'));
+                let ty = parseInt(target.getAttribute('data-y'));
+                
+                if (appMode === 'grid') {
+                    if (gridState[tx][ty] !== dragTargetState) {
+                        gridState[tx][ty] = dragTargetState;
+                        target.classList.add(dragTargetState ? 'preview-add' : 'preview-remove');
+                    }
+                } else if (appMode === 'route' && isDrawingPath) {
+                    if (!gridState[tx] || !gridState[tx][ty]) return;
+                    let inActive = activePath.some(p => p.x === tx && p.y === ty);
+                    let inManual = Object.values(manualPaths).some(path => path.some(p => p.x === tx && p.y === ty));
+                    if (!inActive && !inManual) {
+                        let tempPath = [...activePath, {x: tx, y: ty}];
+                        if (getRasterArea(tempPath, pW, pH) <= portLimit) {
+                            activePath.push({x: tx, y: ty});
+                            target.classList.add('preview-route');
+                            drawLivePath();
+                        }
+                    }
+                }
+            }
+        }, {passive: false});
+
+        let renderedUnits = new Set();
+        let units = [...new Set(ports.map(p => p.unitLetter))].sort();
+
+        let overlays = document.querySelectorAll('.panel-colored');
+        overlays.forEach(o => o.remove());
+
+        ports.forEach(p => {
+            let pCol = portColors[(p.localId-1)%16], cCol = converterColors[units.indexOf(p.unitLetter) % 7];
+            p.panels.forEach((pan, idx) => {
+                let type = getPanelType(pan.x, pan.y);
+                let wrapper = grid.children[pan.y * cols + pan.x];
+                
+                let d = document.createElement('div'); 
+                d.className = 'panel panel-colored ' + type; 
+                d.style.boxShadow = `inset 0 0 0 3px ${pCol}`;
+                d.style.backgroundColor = 'rgba(255,255,255,0.05)';
+                d.style.zIndex = '3';
+                
+                if(idx === 0) d.innerHTML = `<div class="port-label-start">${p.unitLetter}${p.localId}</div>`;
+                if(idx === p.panels.length-1 && p.redId) d.innerHTML += `<div class="port-label-end" style="color:var(--text-muted);">(${p.redUnit}${p.redId})</div>`;
+                wrapper.appendChild(d);
+            });
+            let pathStr = p.panels.map((pan, idx) => {
+                let c = getPanelCenter(pan.x, pan.y, cW, cH);
+                return `${idx===0?'M':'L'} ${c.cx} ${c.cy}`;
+            }).join(' ');
+            let path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', pathStr); path.setAttribute('stroke', cCol); path.setAttribute('stroke-width', '3'); path.setAttribute('fill', 'none'); path.setAttribute('stroke-dasharray', '8,4');
+            svg.appendChild(path);
+            
+            let startCenter = getPanelCenter(p.panels[0].x, p.panels[0].y, cW, cH);
+            let circ = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            circ.setAttribute('cx', startCenter.cx); circ.setAttribute('cy', startCenter.cy); circ.setAttribute('r', '6'); circ.setAttribute('fill', '#111'); circ.setAttribute('stroke', cCol); circ.setAttribute('stroke-width', '3');
+            svg.appendChild(circ);
+            
+            for(let j=0; j<p.panels.length-1; j++) {
+                let c1 = getPanelCenter(p.panels[j].x, p.panels[j].y, cW, cH);
+                let c2 = getPanelCenter(p.panels[j+1].x, p.panels[j+1].y, cW, cH);
+                let ang = Math.atan2(c2.cy-c1.cy, c2.cx-c1.cx) * 180 / Math.PI;
+                let tri = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+                tri.setAttribute('points', '-6,-5 6,0 -6,5'); tri.setAttribute('fill', cCol); tri.setAttribute('transform', `translate(${c1.cx}, ${c1.cy}) rotate(${ang})`);
+                svg.appendChild(tri);
+            }
+        });
+
+        units.forEach((uLetter, index) => {
+            let pPorts = ports.filter(p => p.unitLetter === uLetter);
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+            
+            pPorts.forEach(port => {
+                port.panels.forEach(pan => {
+                    let type = getPanelType(pan.x, pan.y);
+                    let ox = 0, oy = 0, w = cW, h = cH;
+                    if (type === 'top-half') { oy = cH/2; h = cH/2; }
+                    else if (type === 'bottom-half') { oy = 0; h = cH/2; }
+                    else if (type === 'left-half') { ox = cW/2; w = cW/2; }
+                    else if (type === 'right-half') { ox = 0; w = cW/2; }
+                    
+                    minX = Math.min(minX, pan.x * cW + ox); 
+                    maxX = Math.max(maxX, pan.x * cW + ox + w);
+                    minY = Math.min(minY, pan.y * cH + oy); 
+                    maxY = Math.max(maxY, pan.y * cH + oy + h);
+                });
+            });
+
+            let color = converterColors[index % 7];
+            
+            let rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            rect.setAttribute('class', 'canvas-element'); rect.setAttribute('x', minX); rect.setAttribute('y', minY); rect.setAttribute('width', maxX-minX); rect.setAttribute('height', maxY-minY); rect.setAttribute('fill', `${color}11`); rect.setAttribute('stroke', color); rect.setAttribute('stroke-width', '4'); rect.setAttribute('stroke-dasharray', '15,10');
+            svg.appendChild(rect);
+            
+            let boxWidthSVG = maxX - minX, dynFontSize = Math.max(14, Math.min(32, boxWidthSVG * 0.08)), txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            txt.setAttribute('class', 'canvas-element'); txt.setAttribute('x', minX + 5); txt.setAttribute('y', minY + 20); txt.setAttribute('fill', color); txt.setAttribute('font-weight', 'bold'); txt.setAttribute('font-size', `14px`);
+            txt.style.textShadow = '2px 2px 2px #000, -1px -1px 0px #000, 1px -1px 0px #000'; 
+            
+            let unitW = Math.round((maxX-minX)*(pW/cW));
+            let unitH = Math.round((maxY-minY)*(pH/cH));
+            txt.textContent = `Card ${uLetter} (${unitW} x ${unitH})`;
+            svg.appendChild(txt);
+        });
+    }
+
+    function exportToLED() {
+        let sysName = document.getElementById('systemName').value || "NovaStar System";
+        let csv = "Key,Value\n";
+        csv += `SystemName,"${sysName}"\nProduct,"${document.getElementById('product').value}"\nCustomW,${document.getElementById('customW').value}\nCustomH,${document.getElementById('customH').value}\nRxCard,${document.getElementById('rxCard').value}\nProcessor,${document.getElementById('processor').value}\nColumns,${currentCols}\nRows,${currentRows}\nRouting,${document.getElementById('routing').value}\nAppMode,${appMode}\nForcedCvtGroups,${forcedCvtGroups}\nUseHalfPanels,${document.getElementById('useHalfPanels').checked}\nHalfPanelEdge,${document.getElementById('halfPanelEdge').value}\n`;
+
+        for(let y=0; y<currentRows; y++){ let rowData = []; for(let x=0; x<currentCols; x++) rowData.push(gridState[x][y] ? 1 : 0); csv += `GridRow_${y},${rowData.join(',')}\n`; }
+        if (Object.keys(manualPaths).length > 0) {
+            Object.keys(manualPaths).forEach(k => {
+                csv += `ManualPath_${k},${manualPaths[k].map(p => `${p.x}|${p.y}`).join(';')}\n`;
+            });
+        }
+
+        let link = document.createElement("a"); link.setAttribute("href", URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))); link.setAttribute("download", `${sysName.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_design.led`); link.click();
+    }
+
+    function triggerImport() { document.getElementById('import-file').click(); }
+    function importFromLED(event) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const lines = e.target.result.split(/\r?\n/); let tempCols = 0, tempRows = 0, tempGrid = [], tempPaths = {};
+            lines.forEach(line => {
+                const parts = line.split(','), key = parts[0], val = parts.slice(1).join(',').replace(/"/g, '');
+                if (key === 'SystemName') document.getElementById('systemName').value = val;
+                else if (key === 'Product') document.getElementById('product').value = val;
+                else if (key === 'CustomW') document.getElementById('customW').value = val;
+                else if (key === 'CustomH') document.getElementById('customH').value = val;
+                else if (key === 'RxCard') document.getElementById('rxCard').value = val;
+                else if (key === 'Processor') document.getElementById('processor').value = val;
+                else if (key === 'Columns') tempCols = parseInt(val);
+                else if (key === 'Rows') tempRows = parseInt(val);
+                else if (key === 'Routing') document.getElementById('routing').value = val;
+                else if (key === 'AppMode') { appMode = val; setAppMode(appMode); }
+                else if (key === 'ForcedCvtGroups') forcedCvtGroups = parseInt(val);
+                else if (key === 'UseHalfPanels') { document.getElementById('useHalfPanels').checked = (val === 'true'); toggleHalfPanels(); }
+                else if (key === 'HalfPanelEdge') document.getElementById('halfPanelEdge').value = val;
+                else if (key.startsWith('GridRow_')) { 
+                    let y = parseInt(key.split('_')[1]); 
+                    parts.slice(1).forEach((cell, x) => { 
+                        if(!tempGrid[x]) tempGrid[x] = []; 
+                        tempGrid[x][y] = (cell === '1' || cell === 'true');
+                    }); 
+                }
+                else if (key.startsWith('ManualPath_')) { let k = parseInt(key.split('_')[1]); tempPaths[k] = val.split(';').map(coord => { let c = coord.split('|'); return {x: parseInt(c[0]), y: parseInt(c[1])}; }); }
+            });
+            document.getElementById('columns').value = currentCols = tempCols; document.getElementById('rows').value = currentRows = tempRows; gridState = tempGrid; manualPaths = tempPaths;
+            updateRoutingPreference(); calculateAndRender(true);
+        };
+        reader.readAsText(event.target.files[0]);
+    }
+</script>
+</body>
+</html>
